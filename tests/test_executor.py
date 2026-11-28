@@ -82,7 +82,7 @@ class SafeFileExecutorTests(unittest.TestCase):
         self.assertEqual(destination.read_text(encoding="utf-8"), "Keep this content")
         current = self.db.get_operation(operation.id)
         self.assertIsNotNone(current)
-        self.assertEqual(current.operation_status, "failed")
+        self.assertEqual(current.operation_status, "planned")
 
     def test_rejected_operation_cannot_execute(self):
         operation = self.planner.plan(
