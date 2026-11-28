@@ -72,8 +72,8 @@ class SafeFileExecutorTests(unittest.TestCase):
 
     def test_existing_destination_is_never_overwritten(self):
         destination = self.destination_dir / self.source.name
-        destination.write_text("Keep this content", encoding="utf-8")
         operation = self._approved_plan(destination)
+        destination.write_text("Keep this content", encoding="utf-8")
 
         with self.assertRaises(FileExistsError):
             self.executor.execute(operation.id)
