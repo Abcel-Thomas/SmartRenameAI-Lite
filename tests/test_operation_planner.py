@@ -45,7 +45,7 @@ class OperationPlannerTests(unittest.TestCase):
         self.assertFalse(destination.exists())
 
         tracked = self.db.get_file(self.file_id)
-        self.assertIsNotNone(tracked)
+        assert tracked is not None
         self.assertEqual(tracked.current_path, str(self.source))
 
     def test_rename_cannot_change_directory(self):
