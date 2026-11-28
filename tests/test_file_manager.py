@@ -20,7 +20,7 @@ class TemporaryWorkspace(unittest.TestCase):
 
 class FileScannerTests(TemporaryWorkspace):
     def test_scans_files_recursively_in_stable_order(self) -> None:
-        (self.scan_root / "b.txt").write_text("B", encoding="utf-8")
+        (self.root / "b.txt").write_text("B", encoding="utf-8")
         nested = self.root / "folder"
         nested.mkdir()
         (nested / "a.jpg").write_bytes(b"image")
@@ -59,8 +59,8 @@ class Sha256Tests(TemporaryWorkspace):
         self.assertEqual(calculate_sha256(target, chunk_size=127), expected)
 
     def test_identical_files_have_identical_hashes(self) -> None:
-        first = self.scan_root / "first.txt"
-        second = self.scan_root / "second.txt"
+        first = self.root / "first.txt"
+        second = self.root / "second.txt"
         first.write_bytes(b"same content")
         second.write_bytes(b"same content")
         self.assertEqual(calculate_sha256(first), calculate_sha256(second))
@@ -84,8 +84,8 @@ class InventoryServiceTests(TemporaryWorkspace):
         self.db = DatabaseManager(self.root / "state" / "inventory.db")
 
     def test_indexes_files_and_detects_exact_duplicates(self) -> None:
-        (self.root / "first.txt").write_text("same bytes", encoding="utf-8")
-        (self.root / "second.txt").write_text("same bytes", encoding="utf-8")
+        (self.scan_root / "first.txt").write_text("same bytes", encoding="utf-8")
+        (self.scan_root / "second.txt").write_text("same bytes", encoding="utf-8")
         (self.scan_root / "different.txt").write_text("other bytes", encoding="utf-8")
 
         result = InventoryService(self.db).index_folder(self.scan_root, recursive=False)
@@ -98,11 +98,11 @@ class InventoryServiceTests(TemporaryWorkspace):
 
     def test_repeated_inventory_does_not_duplicate_database_records_or_links(self) -> None:
         (self.scan_root / "a.txt").write_text("identical", encoding="utf-8")
-        (self.root / "b.txt").write_text("identical", encoding="utf-8")
+        (self.scan_root / "b.txt").write_text("identical", encoding="utf-8")
         service = InventoryService(self.db)
 
-        first = service.index_folder(self.root, recursive=False)
-        second = service.index_folder(self.root, recursive=False)
+        first = service.index_folder(self.scan_root, recursive=False)
+        second = service.index_folder(self.scan_root, recursive=False)
 
         self.assertEqual(len(first.duplicate_pairs), 1)
         self.assertEqual(len(second.duplicate_pairs), 0)
@@ -113,7 +113,7 @@ class InventoryServiceTests(TemporaryWorkspace):
         (self.scan_root / "keep.txt").write_text("do not move", encoding="utf-8")
         original = self.scan_root / "keep.txt"
 
-        InventoryService(self.db).index_folder(self.root, recursive=False)
+        InventoryService(self.db).index_folder(self.scan_root, recursive=False)
 
         self.assertTrue(original.exists())
         self.assertEqual(self.db.list_operations(), [])
