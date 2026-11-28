@@ -1,14 +1,15 @@
-"""Tests for safe scanning and SHA-256 hashing."""
+"""Tests for safe scanning, hashing, and database inventory."""
 
 import hashlib
 import tempfile
 import unittest
 from pathlib import Path
 
-from file_manager import FileScanner, calculate_sha256
+from database import DatabaseManager
+from file_manager import FileScanner, InventoryService, calculate_sha256
 
 
-class FileScannerTests(unittest.TestCase):
+class TemporaryWorkspace(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
         self.root = Path(self.temp_dir.name)
@@ -16,6 +17,8 @@ class FileScannerTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
+
+class FileScannerTests(TemporaryWorkspace):
     def test_scans_files_recursively_in_stable_order(self) -> None:
         (self.root / "b.txt").write_text("B", encoding="utf-8")
         nested = self.root / "folder"
@@ -47,14 +50,7 @@ class FileScannerTests(unittest.TestCase):
             FileScanner().scan(self.root / "missing")
 
 
-class Sha256Tests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.temp_dir = tempfile.TemporaryDirectory()
-        self.root = Path(self.temp_dir.name)
-
-    def tearDown(self) -> None:
-        self.temp_dir.cleanup()
-
+class Sha256Tests(TemporaryWorkspace):
     def test_hash_matches_standard_sha256(self) -> None:
         payload = b"SmartRenameAI Lite" * 1000
         target = self.root / "sample.bin"
@@ -78,6 +74,47 @@ class Sha256Tests(unittest.TestCase):
         target.write_text("data", encoding="utf-8")
         with self.assertRaises(ValueError):
             calculate_sha256(target, chunk_size=0)
+
+
+class InventoryServiceTests(TemporaryWorkspace):
+    def setUp(self) -> None:
+        super().setUp()
+        self.db = DatabaseManager(self.root / "state" / "inventory.db")
+
+    def test_indexes_files_and_detects_exact_duplicates(self) -> None:
+        (self.root / "first.txt").write_text("same bytes", encoding="utf-8")
+        (self.root / "second.txt").write_text("same bytes", encoding="utf-8")
+        (self.root / "different.txt").write_text("other bytes", encoding="utf-8")
+
+        result = InventoryService(self.db).index_folder(self.root, recursive=False)
+
+        self.assertEqual(result.files_seen, 3)
+        self.assertEqual(result.files_indexed, 3)
+        self.assertEqual(len(result.duplicate_pairs), 1)
+        self.assertEqual(len(self.db.list_duplicates()), 1)
+        self.assertEqual(len(self.db.list_files()), 3)
+
+    def test_repeated_inventory_does_not_duplicate_database_records_or_links(self) -> None:
+        (self.root / "a.txt").write_text("identical", encoding="utf-8")
+        (self.root / "b.txt").write_text("identical", encoding="utf-8")
+        service = InventoryService(self.db)
+
+        first = service.index_folder(self.root, recursive=False)
+        second = service.index_folder(self.root, recursive=False)
+
+        self.assertEqual(len(first.duplicate_pairs), 1)
+        self.assertEqual(len(second.duplicate_pairs), 0)
+        self.assertEqual(len(self.db.list_files()), 2)
+        self.assertEqual(len(self.db.list_duplicates()), 1)
+
+    def test_inventory_does_not_create_filesystem_operations(self) -> None:
+        (self.root / "keep.txt").write_text("do not move", encoding="utf-8")
+        original = self.root / "keep.txt"
+
+        InventoryService(self.db).index_folder(self.root, recursive=False)
+
+        self.assertTrue(original.exists())
+        self.assertEqual(self.db.list_operations(), [])
 
 
 if __name__ == "__main__":
