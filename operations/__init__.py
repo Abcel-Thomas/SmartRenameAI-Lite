@@ -1,8 +1,6 @@
-"""Filesystem operation planning and execution services.
+"""Approval-gated filesystem operation services."""
 
-Planning modules are read-only with respect to user files.
-"""
-
+from .approval_manager import ApprovalManager
 from .planner import OperationPlanner
 
-__all__ = ["OperationPlanner"]
+__all__ = ["ApprovalManager", "OperationPlanner"]
