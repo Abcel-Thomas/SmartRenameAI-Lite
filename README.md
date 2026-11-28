@@ -1,19 +1,20 @@
-# SmartRenameAI Lite - first modular split
+# SmartRenameAI Lite
 
-This is a modular refactor of the uploaded v3.2 dry-run prototype. It preserves the
-main workflow: extract content, summarize it with Ollama, generate a filename,
-clean the suggestion, and preview the result.
+A modular, local-first file analysis and filename suggestion prototype powered by Ollama.
 
-## Modules
+## Current modules
 
-- `config.py` - shared settings, supported extensions, and prompts.
-- `engines/ollama_client.py` - one shared Ollama HTTP client.
-- `engines/text_engine.py` - text, code, PDF, DOCX, and PPTX extraction.
-- `engines/image_engine.py` - image preparation and optional OCR.
-- `intelligence/analyzer.py` - content-to-summary stage.
-- `intelligence/filename_generator.py` - summary-to-filename stage.
-- `intelligence/validator.py` - deterministic cleanup and preview collision handling.
-- `main.py` - command-line orchestration and dry-run output.
+- config.py - shared settings, supported extensions, and prompts.
+- engines/ollama_client.py - shared Ollama HTTP client.
+- engines/text_engine.py - text, code, PDF, DOCX, and PPTX extraction.
+- engines/image_engine.py - image preparation and optional OCR.
+- intelligence/ - content analysis, filename generation, and validation.
+- file_manager/scanner.py - read-only recursive file discovery.
+- file_manager/hasher.py - streaming SHA-256 calculation.
+- file_manager/inventory.py - connects scanning and hashing to SQLite; records exact duplicate relationships.
+- database/ - SQLite metadata, duplicate, and approval-gated operation persistence.
+- tests/ - automated tests for the database, scanner, hasher, and inventory service.
+- main.py - existing AI naming command-line workflow (still dry-run).
 
 ## Setup (Windows PowerShell)
 
@@ -31,7 +32,7 @@ If PowerShell blocks activation, run this once in the current terminal:
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 ```
 
-## Run
+## Run the AI naming preview
 
 ```powershell
 python main.py "F:\path\to\your\test_docs"
@@ -43,13 +44,30 @@ Optional OCR:
 python main.py "F:\path\to\your\test_docs" --ocr
 ```
 
-The program is still **dry-run only**. It does not rename, move, quarantine,
-trash, or delete files. The duplicate-name check only prevents colliding
-suggestions within the current preview batch; persistent SHA-256 duplicate
-detection and SQLite tracking are not implemented yet.
+## Run tests
 
-## Important
+```powershell
+python -m unittest discover -s tests -v
+```
 
-The original prototype supported separate code and vision model overrides.
-Those options remain available for compatibility, but the default model for
-both is now `qwen2.5vl:3b`, matching the Lite design direction.
+## File inventory status
+
+The scanner, streaming SHA-256 hasher, SQLite inventory service, and exact-duplicate relationship recording are implemented as Python modules. The inventory service is not yet wired into the main.py command-line workflow.
+
+Example use from Python:
+
+```python
+from database import DatabaseManager
+from file_manager import InventoryService
+
+db = DatabaseManager(r"F:\SmartRenameAIData\inventory.db")
+result = InventoryService(db).index_folder(r"F:\Documents")
+
+print("Files indexed:", result.files_indexed)
+print("New duplicate pairs:", len(result.duplicate_pairs))
+print("Warnings:", result.errors)
+```
+
+Keep the database in the application's data directory, not inside the folder being indexed. Inventory only reads files and writes metadata to SQLite. It does not rename, move, trash, or delete files. All future filesystem operations must require explicit user approval and be recorded in the operation log.
+
+The current AI naming workflow remains **dry-run only**. No file is renamed or moved.
