@@ -99,6 +99,7 @@ class SuggestionService:
                 for child in path.parent.iterdir()
                 if child.is_file() and child.name.casefold() != path.name.casefold()
             }
+            used = {name.casefold() for name in used}
             suggested_name = unique_filename(candidate, extension, used)
 
             if suggested_name.casefold() == path.name.casefold():
