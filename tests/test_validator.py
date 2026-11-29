@@ -56,7 +56,7 @@ class FilenameValidatorTests(unittest.TestCase):
         name = "advanced_machine_learning_customer_segmentation_pipeline"
         self.assertEqual(
             len(clean_name(name, name, cap=False).split("_")),
-            5,
+            6,
         )
 
     def test_unique_filename_adds_incrementing_suffix(self):
