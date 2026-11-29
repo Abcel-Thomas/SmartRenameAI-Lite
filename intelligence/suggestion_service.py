@@ -97,7 +97,7 @@ class SuggestionService:
             used = {
                 child.name
                 for child in path.parent.iterdir()
-                if child.is_file() and child.name != path.name
+                if child.is_file() and child.name.casefold() != path.name.casefold()
             }
             suggested_name = unique_filename(candidate, extension, used)
 
@@ -116,7 +116,7 @@ class SuggestionService:
                 file.id, "suggested", suggested_name, summary, started
             )
 
-        except (OSError, RuntimeError, ValueError) as error:
+        except Exception as error:
             return self._result(
                 file.id, "error", None, "", started,
                 f"{error.__class__.__name__}: {error}",
